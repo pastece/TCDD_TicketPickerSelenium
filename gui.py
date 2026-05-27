@@ -52,21 +52,31 @@ class AutocompleteCombobox(ttk.Combobox):
                 pass
 
     def handle_focusout(self, event):
-        value = self.get().strip()
-        if not value:
-            return
+        self.after(150, self.validate_value)
+
+    def validate_value(self):
+        try:
+            focus = self.focus_get()
+            if focus and ("popdown" in str(focus) or "listbox" in str(focus).lower()):
+                return
             
-        value_lower = tr_lower(value)
-        match = None
-        for item in self._completion_list:
-            if tr_lower(item) == value_lower:
-                match = item
-                break
+            value = self.get().strip()
+            if not value:
+                return
                 
-        if match:
-            self.set(match)
-        else:
-            self.set("")
+            value_lower = tr_lower(value)
+            match = None
+            for item in self._completion_list:
+                if tr_lower(item) == value_lower:
+                    match = item
+                    break
+                    
+            if match:
+                self.set(match)
+            else:
+                self.set("")
+        except:
+            pass
 
     def handle_select(self, event):
         self['values'] = self._completion_list
@@ -222,14 +232,14 @@ class TCDDGui:
 
         # Nereden
         ttk.Label(left, text="Nereden:", style="Field.TLabel").pack(anchor="w", pady=(5, 0))
-        self.nereden_var = tk.StringVar(value="ANKARA GAR")
+        self.nereden_var = tk.StringVar(value="")
         self.nereden_combo = AutocompleteCombobox(left, textvariable=self.nereden_var, style="Custom.TCombobox", width=28)
         self.nereden_combo.pack(fill="x", pady=(2, 5))
         self.nereden_combo.set_completion_list(self.stations)
 
         # Nereye
         ttk.Label(left, text="Nereye:", style="Field.TLabel").pack(anchor="w", pady=(5, 0))
-        self.nereye_var = tk.StringVar(value="Eskişehir")
+        self.nereye_var = tk.StringVar(value="")
         self.nereye_combo = AutocompleteCombobox(left, textvariable=self.nereye_var, style="Custom.TCombobox", width=28)
         self.nereye_combo.pack(fill="x", pady=(2, 5))
         self.nereye_combo.set_completion_list(self.stations)
