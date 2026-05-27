@@ -38,6 +38,7 @@ class TCDDGui:
 
         self.is_running = False
         self.driver = None
+        self.drivers = []
         self.thread = None
         self.log_queue = queue.Queue()
         self.stop_event = threading.Event()
@@ -284,6 +285,18 @@ class TCDDGui:
         self.stop_btn.configure(state="disabled")
         self._set_status("⏸ Durduruldu", "#e94560")
 
+    def on_close(self):
+        """Kullanıcı uygulamayı kapattığında çalışır; tüm kaynakları temizler."""
+        self.stop_event.set()
+        self.is_running = False
+        if hasattr(self, 'drivers'):
+            for d in self.drivers:
+                try:
+                    d.quit()
+                except:
+                    pass
+        self.root.destroy()
+
     def _run_automation(self):
         """Ana otomasyon döngüsü (ayrı thread'de çalışır)."""
         import main as tcdd
@@ -302,6 +315,7 @@ class TCDDGui:
         try:
             self._set_status("🌐 Tarayıcı açılıyor...", "#f39c12")
             self.driver = tcdd.setup_driver()
+            self.drivers.append(self.driver)
             wait = tcdd.WebDriverWait(self.driver, 15)
 
             while not self.stop_event.is_set():
@@ -413,7 +427,7 @@ class TCDDGui:
 def main():
     root = tk.Tk()
     app = TCDDGui(root)
-    root.protocol("WM_DELETE_CLOSE", lambda: (app.stop_automation(), root.destroy()))
+    root.protocol("WM_DELETE_WINDOW", app.on_close)
     root.mainloop()
 
 
