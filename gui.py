@@ -9,6 +9,67 @@ import time
 import sys
 import io
 import queue
+import json
+import os
+
+
+def tr_lower(text):
+    """Turkish-aware lowercase conversion."""
+    if not text:
+        return ""
+    rep = {"İ": "i", "I": "ı", "Ş": "ş", "Ğ": "ğ", "Ü": "ü", "Ö": "ö", "Ç": "ç"}
+    for k, v in rep.items():
+        text = text.replace(k, v)
+    return text.lower()
+
+
+class AutocompleteCombobox(ttk.Combobox):
+    def set_completion_list(self, completion_list):
+        self._completion_list = sorted(completion_list)
+        self['values'] = self._completion_list
+        self.bind('<KeyRelease>', self.handle_keyrelease)
+        self.bind('<FocusOut>', self.handle_focusout)
+        self.bind('<<ComboboxSelected>>', self.handle_select)
+
+    def handle_keyrelease(self, event):
+        if event.keysym in ('BackSpace', 'Left', 'Right', 'Up', 'Down', 'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R', 'Caps_Lock', 'Escape', 'Return', 'Tab'):
+            return
+        
+        value = self.get()
+        if value == '':
+            self['values'] = self._completion_list
+        else:
+            value_lower = tr_lower(value)
+            data = []
+            for item in self._completion_list:
+                if value_lower in tr_lower(item):
+                    data.append(item)
+            self['values'] = data
+            
+            try:
+                self.event_generate('<Down>')
+            except:
+                pass
+
+    def handle_focusout(self, event):
+        value = self.get().strip()
+        if not value:
+            return
+            
+        value_lower = tr_lower(value)
+        match = None
+        for item in self._completion_list:
+            if tr_lower(item) == value_lower:
+                match = item
+                break
+                
+        if match:
+            self.set(match)
+        else:
+            self.set("")
+
+    def handle_select(self, event):
+        self['values'] = self._completion_list
 
 
 class LogRedirector:
@@ -43,9 +104,34 @@ class TCDDGui:
         self.log_queue = queue.Queue()
         self.stop_event = threading.Event()
 
+        self.stations = self._load_stations()
+
         self._setup_styles()
         self._build_ui()
         self._poll_log_queue()
+
+    def _load_stations(self):
+        stations = []
+        possible_paths = [
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "stations.json"),
+            os.path.join(os.path.abspath("."), "stations.json"),
+        ]
+        if hasattr(sys, '_MEIPASS'):
+            possible_paths.append(os.path.join(sys._MEIPASS, "stations.json"))
+            
+        for path in possible_paths:
+            if os.path.exists(path):
+                try:
+                    with open(path, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                        stations = list(data.keys())
+                        break
+                except Exception as e:
+                    print(f"Error loading {path}: {e}")
+                    
+        if not stations:
+            stations = ["ANKARA GAR", "Eskişehir", "İstanbul(Söğütlüçeşme)", "Konya", "İzmit YHT"]
+        return stations
 
     def _setup_styles(self):
         style = ttk.Style()
@@ -137,14 +223,16 @@ class TCDDGui:
         # Nereden
         ttk.Label(left, text="Nereden:", style="Field.TLabel").pack(anchor="w", pady=(5, 0))
         self.nereden_var = tk.StringVar(value="ANKARA GAR")
-        e1 = ttk.Entry(left, textvariable=self.nereden_var, style="Custom.TEntry", width=30)
-        e1.pack(fill="x", pady=(2, 5))
+        self.nereden_combo = AutocompleteCombobox(left, textvariable=self.nereden_var, style="Custom.TCombobox", width=28)
+        self.nereden_combo.pack(fill="x", pady=(2, 5))
+        self.nereden_combo.set_completion_list(self.stations)
 
         # Nereye
         ttk.Label(left, text="Nereye:", style="Field.TLabel").pack(anchor="w", pady=(5, 0))
         self.nereye_var = tk.StringVar(value="Eskişehir")
-        e2 = ttk.Entry(left, textvariable=self.nereye_var, style="Custom.TEntry", width=30)
-        e2.pack(fill="x", pady=(2, 5))
+        self.nereye_combo = AutocompleteCombobox(left, textvariable=self.nereye_var, style="Custom.TCombobox", width=28)
+        self.nereye_combo.pack(fill="x", pady=(2, 5))
+        self.nereye_combo.set_completion_list(self.stations)
 
         # Tarih
         ttk.Label(left, text="Tarih (GG.AA.YYYY):", style="Field.TLabel").pack(anchor="w", pady=(5, 0))
