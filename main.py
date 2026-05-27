@@ -73,10 +73,16 @@ def istasyon_sec(driver, wait, input_id, istasyon_adi):
     time.sleep(0.5)
     inp.send_keys(istasyon_adi)
     
-    # Autocomplete dropdown'un gelmesini bekle
-    time.sleep(1.5)
+    # Autocomplete dropdown'un gelmesini bekle (en fazla 6 saniye dinamik bekleme)
+    dropdown_items = []
+    for _ in range(30):
+        items = driver.find_elements(By.CSS_SELECTOR, "span.textLocation, .dropdown-item, li")
+        visible_items = [item for item in items if item.is_displayed() and item.text.strip()]
+        if visible_items:
+            dropdown_items = visible_items
+            break
+        time.sleep(0.2)
     
-    dropdown_items = driver.find_elements(By.CSS_SELECTOR, "span.textLocation, .dropdown-item, li")
     clicked = False
     
     # Öncelikle girdiğimiz metinle eşleşen öğeyi bulmaya çalış
@@ -277,9 +283,17 @@ def arama_yap(driver, wait):
 
 def bilet_kontrol_et_ve_sec(driver, wait):
     try:
-        # Seferlerin yüklenmesini bekle (herhangi bir zaman ibaresi görene kadar)
-        wait.until(EC.presence_of_element_located((By.XPATH, "//*[contains(text(), ':')]")))
-        print("Sefer listesi yüklendi. Hedef sefer aranıyor...", flush=True)
+        # Seferlerin veya hata/uyarı mesajlarının yüklenmesini bekle
+        wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, ".cardArea, .seferItem, .seferSira, tr.seferSira, .alert, .toast-message, .invalid-feedback, .popover-body")))
+        
+        # Sayfada hata/uyarı mesajı var mı kontrol et
+        error_elements = driver.find_elements(By.CSS_SELECTOR, ".invalid-feedback, .alert, .toast-message, .popover-body")
+        for err in error_elements:
+            if err.is_displayed() and err.text.strip():
+                print(f"⚠️ Sitede dogrulama veya sistem hatasi tespit edildi: {err.text.strip()}", flush=True)
+                return False
+
+        print("Sefer listesi yuklendi. Hedef sefer araniyor...", flush=True)
         
         found = False
         attempts = 0
@@ -657,7 +671,7 @@ def vagon_ve_koltuk_sec(driver, wait):
 
 def main():
     driver = setup_driver()
-    wait = WebDriverWait(driver, 15)
+    wait = WebDriverWait(driver, 30)
     
     while True:
         try:

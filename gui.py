@@ -316,7 +316,7 @@ class TCDDGui:
             self._set_status("🌐 Tarayıcı açılıyor...", "#f39c12")
             self.driver = tcdd.setup_driver()
             self.drivers.append(self.driver)
-            wait = tcdd.WebDriverWait(self.driver, 15)
+            wait = tcdd.WebDriverWait(self.driver, 30)
 
             while not self.stop_event.is_set():
                 try:
